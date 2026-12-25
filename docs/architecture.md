@@ -4,11 +4,13 @@
 
 - The 32-bit ALU implements `ADD`, `SUB`, `AND`, `OR`, `XOR`, `SLL`, `SRL`, `SRA`, `SLT`, and `SLTU`.
 - The 32 × 32-bit register file has two combinational read ports, one rising-edge write port, and a synchronous active-high reset that takes priority over writes. `x0` reads as zero and ignores writes.
-- `make test` runs directed, self-checking simulations for both modules.
+- The decoder supports all 10 RV32I register-register and 9 register-immediate arithmetic and logic instructions. Unsupported encodings leave `valid` and `reg_write` low.
+- The immediate generator sign-extends the 12-bit I-type field. For shift instructions, the decoder validates the upper bits and the ALU uses only the low five bits.
+- `make test` runs directed, self-checking simulations for all four modules.
 
 ## Planned integration
 
-Connect the ALU and register file to a 32-bit PC, instruction memory, decoder, and immediate generator. Run a hand-encoded `ADDI` and `ADD` program in a self-checking testbench that verifies reset, PC increments, and register write-back.
+Connect the four modules to a 32-bit PC and instruction memory. Run a hand-encoded `ADDI` and `ADD` program in a self-checking testbench that verifies reset, PC increments, and register write-back.
 
 - Extend instruction coverage toward RV32I, adding separate data memory for loads and stores. Define misaligned access and exception behavior as coverage grows.
 - Split the in-order core into fetch, decode, execute, memory, and write-back stages. Test forwarding, load-use stalls, and flushing younger instructions on a control-flow redirect.
