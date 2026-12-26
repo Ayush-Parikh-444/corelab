@@ -2,9 +2,15 @@ module single_cycle_cpu (
     input  logic        clk,
     input  logic        reset,
     input  logic [31:0] instruction,
+    input  logic [31:0] data_read_data,
+    input  logic        data_access_ok,
 
     output logic [31:0] pc,
-    output logic        instruction_valid
+    output logic        instruction_valid,
+    output logic [31:0] data_addr,
+    output logic [31:0] data_write_data,
+    output logic        data_read_enable,
+    output logic        data_write_enable
 );
 
     logic [4:0] rs1_addr;
@@ -21,6 +27,24 @@ module single_cycle_cpu (
 
     logic use_imm;
     logic reg_write;
+
+    logic mem_read;
+    logic mem_write;
+    logic decoder_valid;
+    logic [31:0] writeback_data;
+
+    assign data_addr       = alu_result;
+    assign data_write_data = rs2_data;
+
+    // Instruction validity: arithmetic always checks decoder_valid; load/store also require data_access_ok
+    assign instruction_valid = decoder_valid && (!(mem_read || mem_write) || data_access_ok);
+
+    // Gate memory enables and register writeback by reset and instruction_valid
+    assign data_read_enable  = !reset && instruction_valid && mem_read;
+    assign data_write_enable = !reset && instruction_valid && mem_write;
+
+    // Writeback: LW selects memory read data, arithmetic uses ALU result
+    assign writeback_data = mem_read ? data_read_data : alu_result;
 
     // Implement program counter.
     always_ff @(posedge clk) begin
@@ -43,7 +67,9 @@ module single_cycle_cpu (
         .alu_op(alu_op),
         .use_imm(use_imm),
         .reg_write(reg_write),
-        .valid(instruction_valid)
+        .valid(decoder_valid),
+        .mem_read(mem_read),
+        .mem_write(mem_write)
     );
 
     // Instantiate register file.
@@ -53,8 +79,8 @@ module single_cycle_cpu (
         .rs1_addr(rs1_addr),
         .rs2_addr(rs2_addr),
         .rd_addr(rd_addr),
-        .write_data(alu_result),
-        .write_enable(reg_write),
+        .write_data(writeback_data),
+        .write_enable(reg_write && instruction_valid && !reset),
         .rs1_data(rs1_data),
         .rs2_data(rs2_data)
     );

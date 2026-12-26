@@ -4,13 +4,14 @@ module decoder_tb;
     logic [31:0] instruction;
     logic [4:0] rs1_addr, rs2_addr, rd_addr;
     logic [3:0] alu_op;
-    logic use_imm, reg_write, valid;
+    logic use_imm, reg_write, valid, mem_read, mem_write;
     int checks = 0;
 
     decoder dut (
         .instruction(instruction),
         .rs1_addr(rs1_addr), .rs2_addr(rs2_addr), .rd_addr(rd_addr),
-        .alu_op(alu_op), .use_imm(use_imm), .reg_write(reg_write), .valid(valid)
+        .alu_op(alu_op), .use_imm(use_imm), .reg_write(reg_write), .valid(valid),
+        .mem_read(mem_read), .mem_write(mem_write)
     );
 
     task automatic check_decode(
@@ -18,7 +19,8 @@ module decoder_tb;
         input logic [31:0] word,
         input logic [4:0] want_rs1, want_rs2, want_rd,
         input logic [3:0] want_op,
-        input logic [2:0] want_control
+        input logic [2:0] want_control,
+        input logic [1:0] want_memory = 2'b00
     );
         instruction = word;
         #1;
@@ -28,6 +30,9 @@ module decoder_tb;
         if ({alu_op, use_imm, reg_write, valid} !== {want_op, want_control})
             $fatal(1, "%s (%08h): ALU op and {use_imm, reg_write, valid} expected %0d/%03b, got %0d/%03b",
                    label, word, want_op, want_control, alu_op, {use_imm, reg_write, valid});
+        if ({mem_read, mem_write} !== want_memory)
+            $fatal(1, "%s (%08h): {mem_read, mem_write} expected %02b, got %02b",
+                   label, word, want_memory, {mem_read, mem_write});
         checks++;
     endtask
 
@@ -72,10 +77,31 @@ module decoder_tb;
         check_decode("OR with funct7 32",  32'h4073_62b3, 6, 7, 5, 0, 3'b000);
         check_decode("AND with funct7 32", 32'h4073_72b3, 6, 7, 5, 0, 3'b000);
 
-        check_decode("Unsupported LW",    32'h0043_2283, 6, 4, 5, 0, 3'b000);
+        check_decode("Unsupported JALR",  32'h0043_02e7, 6, 4, 5, 0, 3'b000);
         check_decode("RV64 ADDIW",        32'h0013_029b, 6, 1, 5, 0, 3'b000);
         check_decode("RV64 ADDW",         32'h0073_02bb, 6, 7, 5, 0, 3'b000);
         check_decode("Wrong opcode bit",  32'h0073_0292, 6, 7, 5, 0, 3'b000);
+
+        // Only funct3=010 is supported for either memory opcode.
+        check_decode("LW x5, 4(x6)",       32'h0043_2283, 6, 4, 5, 0, 3'b111, 2'b10);
+        check_decode("LW x0, 4(x6)",       32'h0043_2003, 6, 4, 0, 0, 3'b111, 2'b10);
+        check_decode("Unsupported LB",    32'h0043_0283, 6, 4, 5, 0, 3'b000);
+        check_decode("Unsupported LH",    32'h0043_1283, 6, 4, 5, 0, 3'b000);
+        check_decode("Load funct3=011",   32'h0043_3283, 6, 4, 5, 0, 3'b000);
+        check_decode("Unsupported LBU",   32'h0043_4283, 6, 4, 5, 0, 3'b000);
+        check_decode("Unsupported LHU",   32'h0043_5283, 6, 4, 5, 0, 3'b000);
+        check_decode("Load funct3=110",   32'h0043_6283, 6, 4, 5, 0, 3'b000);
+        check_decode("Load funct3=111",   32'h0043_7283, 6, 4, 5, 0, 3'b000);
+
+        // For SW, rd_addr exposes the low immediate bits and reg_write is disabled.
+        check_decode("SW x21, -28(x6)",    32'hff53_2223, 6, 21, 4, 0, 3'b101, 2'b01);
+        check_decode("Unsupported SB",    32'hff53_0223, 6, 21, 4, 0, 3'b000);
+        check_decode("Unsupported SH",    32'hff53_1223, 6, 21, 4, 0, 3'b000);
+        check_decode("Store funct3=011",  32'hff53_3223, 6, 21, 4, 0, 3'b000);
+        check_decode("Store funct3=100",  32'hff53_4223, 6, 21, 4, 0, 3'b000);
+        check_decode("Store funct3=101",  32'hff53_5223, 6, 21, 4, 0, 3'b000);
+        check_decode("Store funct3=110",  32'hff53_6223, 6, 21, 4, 0, 3'b000);
+        check_decode("Store funct3=111",  32'hff53_7223, 6, 21, 4, 0, 3'b000);
 
         $display("PASS: %0d decoder checks", checks);
         $finish;

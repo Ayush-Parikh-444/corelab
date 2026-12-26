@@ -8,7 +8,9 @@ module decoder (
     output logic [3:0]  alu_op,
     output logic        use_imm,
     output logic        reg_write,
-    output logic        valid
+    output logic        valid,
+    output logic        mem_read,
+    output logic        mem_write
 );
 
     logic [6:0] opcode;
@@ -30,7 +32,8 @@ module decoder (
         use_imm   = 1'b0;
         reg_write = 1'b0;
         valid     = 1'b0;
-
+        mem_read  = 1'b0;
+        mem_write = 1'b0;
         case (opcode)
             7'b0110011: begin
                 // Decode R-type instructions.
@@ -186,6 +189,39 @@ module decoder (
 
                     default: begin
                         // Unsupported funct3 for I-type arithmetic.
+                    end
+                endcase
+            end
+
+            7'b0000011: begin
+                case (funct3)
+                    3'b010: begin
+                        // Decode I-type load instructions (e.g., LW).
+                        alu_op = ALU_ADD; // For address calculation
+                        use_imm = 1'b1;
+                        reg_write = 1'b1;
+                        valid = 1'b1;
+                        mem_read = 1'b1;
+                    end
+                    
+                    default: begin
+                        // Unsupported funct3 for I-type load.
+                    end
+                endcase
+            end
+
+            7'b0100011: begin
+                case (funct3)
+                    3'b010: begin
+                        // Decode S-type store instructions (e.g., SW).
+                        alu_op = ALU_ADD; // For address calculation
+                        use_imm = 1'b1;
+                        valid = 1'b1;
+                        mem_write = 1'b1;
+                    end
+
+                    default: begin
+                        // Unsupported funct3 for S-type store.
                     end
                 endcase
             end

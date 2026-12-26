@@ -5,12 +5,17 @@ module single_cycle_cpu_tb;
     logic reset = 1;
     logic [31:0] instruction, pc;
     logic instruction_valid;
+    logic [31:0] data_addr, data_write_data;
+    logic data_read_enable, data_write_enable;
     logic [31:0] expected_pc = 0;
     logic [31:0] expected_registers [0:31];
 
     single_cycle_cpu dut (
         .clk(clk), .reset(reset), .instruction(instruction),
-        .pc(pc), .instruction_valid(instruction_valid)
+        .data_read_data(32'd0), .data_access_ok(1'b0),
+        .pc(pc), .instruction_valid(instruction_valid),
+        .data_addr(data_addr), .data_write_data(data_write_data),
+        .data_read_enable(data_read_enable), .data_write_enable(data_write_enable)
     );
 
     // Fixed RV32I machine words at byte addresses.
@@ -39,12 +44,14 @@ module single_cycle_cpu_tb;
             32'h50: instruction = 32'h00c0_8013; // addi  x0, x1, 12
             32'h54: instruction = 32'h0030_8033; // add   x0, x1, x3
             32'h58: instruction = 32'h0010_0a93; // addi  x21, x0, 1
-            32'h5c: instruction = 32'h0000_a183; // lw    x3, 0(x1) (unsupported)
+            32'h5c: instruction = 32'h0220_81b3; // mul   x3, x1, x2 (unsupported)
             default: instruction = 32'h0000_0000;
         endcase
     end
 
     task automatic tick;
+        if ({data_read_enable, data_write_enable} !== 2'b00)
+            $fatal(1, "Unexpected data memory request at PC %08h", pc);
         clk = 0;
         #1 clk = 1;
         #1;
@@ -76,6 +83,7 @@ module single_cycle_cpu_tb;
     initial begin
         for (int i = 0; i < 32; i++)
             expected_registers[i] = 0;
+        #1;
         tick();
         check_state("initial reset");
         reset = 0;
@@ -106,9 +114,9 @@ module single_cycle_cpu_tb;
 
         repeat (3) begin
             if (instruction_valid !== 1'b0)
-                $fatal(1, "Unsupported LW marked valid at PC %08h", pc);
+                $fatal(1, "Unsupported MUL marked valid at PC %08h", pc);
             tick();
-            check_state("unsupported LW holds PC and registers");
+            check_state("unsupported MUL holds PC and registers");
         end
 
         reset = 1;

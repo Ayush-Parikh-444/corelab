@@ -32,6 +32,21 @@ module immediate_generator_tb;
         // The generator returns the full I field. The ALU uses only its low five bits.
         check_immediate("SRAI 31",     32'h41f5_d613, 32'h0000_041f);
 
+        check_immediate("LW offset 0",      32'h0003_2283, 32'h0000_0000);
+        check_immediate("LW offset +36",    32'h0243_2283, 32'h0000_0024);
+        check_immediate("LW offset -37",    32'hfdb3_2283, 32'hffff_ffdb);
+        check_immediate("LW offset +2047",  32'h7ff3_2283, 32'h0000_07ff);
+        check_immediate("LW offset -2048",  32'h8003_2283, 32'hffff_f800);
+
+        check_immediate("SW offset 0",      32'h0153_2023, 32'h0000_0000);
+        check_immediate("SW offset +36",    32'h0353_2223, 32'h0000_0024);
+        check_immediate("SW offset -37",    32'hfd53_2da3, 32'hffff_ffdb);
+        check_immediate("SW offset +2047",  32'h7f53_2fa3, 32'h0000_07ff);
+        check_immediate("SW offset -2048",  32'h8153_2023, 32'hffff_f800);
+
+        check_immediate("R-type ADD",       32'h0073_02b3, 32'h0000_0000);
+        check_immediate("Unsupported JALR", 32'h0043_02e7, 32'h0000_0000);
+
         $display("PASS: %0d immediate generator checks", checks);
         $finish;
     end
